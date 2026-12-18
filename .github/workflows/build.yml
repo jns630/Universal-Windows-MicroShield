@@ -1,0 +1,42 @@
+name: Build MicroShield 32-bit Windows EXE
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Get project source
+        uses: actions/checkout@v4
+
+      - name: Install Windows 32-bit cross compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-i686 binutils-mingw-w64-i686 file
+
+      - name: Compile read-only version 0.3
+        run: |
+          mkdir -p dist
+          i686-w64-mingw32-gcc -std=gnu89 -O2 -Wall -Wextra \
+            -DWINVER=0x0400 -D_WIN32_WINNT=0x0400 \
+            -mwindows -static-libgcc \
+            -o dist/MicroShield-v0.3-Win32.exe \
+            MicroShieldLegacyAdvisor_v03.c -luser32 -lkernel32 -ladvapi32
+          test -s dist/MicroShield-v0.3-Win32.exe
+          file dist/MicroShield-v0.3-Win32.exe
+          i686-w64-mingw32-objdump -p dist/MicroShield-v0.3-Win32.exe > dist/PE-imports-and-headers.txt
+          sha256sum dist/MicroShield-v0.3-Win32.exe > dist/SHA256SUMS.txt
+
+      - name: Upload downloadable EXE and build details
+        uses: actions/upload-artifact@v4
+        with:
+          name: MicroShield-v0.3-Win32-UNTESTED
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
